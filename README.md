@@ -59,7 +59,7 @@ OK
 
 <sub>Target session (illustrative). A real demo GIF will replace this once the server runs.</sub>
 
-<!-- TODO: add docs/assets/demo.gif and show it here. -->
+<!-- A demo GIF can be added when submission screenshots are captured. -->
 
 ### What's in a name?
 
@@ -80,20 +80,20 @@ Status legend: ✅ done · 🚧 in progress · ⬜ planned
 
 | Area | Feature | Status |
 |---|---|---|
-| **Protocol** | RESP2 request parser (incremental, pipelining-safe, binary-safe) and reply encoder | ⬜ |
-| | Inline commands, so `nc` / `telnet` work for quick tests | ⬜ |
-| **Server** | TCP server, one **virtual thread** per client (Java 21) | ⬜ |
-| | One command-executor thread: every command is atomic, no locks around data | ⬜ |
-| **Commands** | Strings: `SET` (`EX`/`PX`/`NX`/`XX`), `GET`, `DEL`, `EXISTS`, `INCR`, `DECR` | ⬜ |
-| | Keys: `EXPIRE`, `PEXPIREAT`, `TTL`, `PERSIST`, `DBSIZE`, `FLUSHDB` | ⬜ |
-| | Server: `PING`, `ECHO`, `QUIT`, `INFO`, plus `COMMAND` / `HELLO` for client compatibility | ⬜ |
-| **Expiry** | TTL with lazy expiry on access plus a background sweeper | ⬜ |
-| **Persistence** | Append-only file (AOF) with `always` / `everysec` / `no` fsync policies | ⬜ |
-| | Replay on startup; repair of a half-written last record | ⬜ |
-| **Tooling** | Bundled command-line client (`--cli`), works where `redis-cli` is not installed | ⬜ |
-| | Demo and crash-test scripts | ⬜ |
-| **Quality** | Unit, integration, concurrency and crash-recovery tests, with a written test plan | ⬜ |
-| **Docs** | Architecture, protocol, commands, persistence, testing, project report, viva guide | 🚧 |
+| **Protocol** | RESP2 request parser (incremental, pipelining-safe, binary-safe) and reply encoder | ✅ |
+| | Inline commands, so `nc` / `telnet` work for quick tests | ✅ |
+| **Server** | TCP server, one **virtual thread** per client (Java 21) | ✅ |
+| | One command-executor thread: every command is atomic, no locks around data | ✅ |
+| **Commands** | Strings: `SET` (`EX`/`PX`/`NX`/`XX`), `GET`, `DEL`, `EXISTS`, `INCR`, `DECR` | ✅ |
+| | Keys: `EXPIRE`, `PEXPIREAT`, `TTL`, `PERSIST`, `DBSIZE`, `FLUSHDB` | ✅ |
+| | Server: `PING`, `ECHO`, `QUIT`, `INFO`, plus `COMMAND` / `HELLO` for client compatibility | ✅ |
+| **Expiry** | TTL with lazy expiry on access plus a background sweeper | ✅ |
+| **Persistence** | Append-only file (AOF) with `always` / `everysec` / `no` fsync policies | ✅ |
+| | Replay on startup; repair of a half-written last record | ✅ |
+| **Tooling** | Bundled command-line client (`--cli`), works where `redis-cli` is not installed | ✅ |
+| | Demo and crash-test scripts for Bash and PowerShell | ✅ |
+| **Quality** | Unit, integration, concurrency and crash-recovery tests, with a written test plan | ✅ |
+| **Docs** | Architecture, protocol, commands, persistence, testing, user guide, report and viva guide | ✅ |
 
 ## 🗺️ Versions and roadmap
 
@@ -144,7 +144,7 @@ Step-by-step setup for Windows, Linux and macOS, plus troubleshooting: [`docs/us
 | `--log-level` | `INFO` | `SEVERE`, `WARNING`, `INFO`, `FINE` |
 | `--help`, `--version` | | Print usage or version |
 
-**Client flags (with `--cli`):** `--host` (default `127.0.0.1`), `--port` (default `6380`), optional trailing command for one-shot use. If no command is given it opens an interactive prompt, or reads commands from standard input if piped (`java -jar target/respect.jar --cli < scripts/demo-commands.txt`).
+**Client flags (with `--cli`):** `--host` (default `127.0.0.1`), `--port` (default `6380`), optional trailing command for one-shot use. If no command is given it opens an interactive prompt, or reads commands from standard input if piped (`java -jar target/respect.jar --cli < scripts/demo-commands.txt`). Single/double quotes and backslash escapes group arguments containing spaces.
 
 **See it survive a crash**
 
@@ -152,6 +152,8 @@ Step-by-step setup for Windows, Linux and macOS, plus troubleshooting: [`docs/us
 scripts/crash-test.sh     # write data, kill -9 the server, restart, verify
 scripts/demo.sh           # scripted tour of every supported command
 ```
+
+On Windows, use `.\scripts\crash-test.ps1` and `.\scripts\demo.ps1`.
 
 ## 🧠 How it works
 
@@ -202,8 +204,8 @@ If a crash leaves a half-written last record, ReSPect detects it during replay, 
 respect/
 ├── README.md  LICENSE  CHANGELOG.md  pom.xml
 ├── docs/        # roadmap, architecture, protocol, commands, persistence,
-│                # testing, project-report, viva-guide, user-guide, benchmarks
-├── scripts/     # demo.sh, crash-test.sh, demo-commands.txt
+│                # testing, user guide, project report, viva guide
+├── scripts/     # Bash and PowerShell demos and crash tests
 ├── .github/workflows/ci.yml
 └── src/
     ├── main/java/io/github/aaryan2r/respect/
@@ -259,7 +261,7 @@ Built as a Core Java mini-project (first-semester submission).
 
 **Why Java?** To learn systems programming with the language I study, using modern Java 21 features such as virtual threads.
 
-**Can real Redis clients connect?** For the supported commands, yes, that is the goal. Client-library testing is planned for v1.1.
+**Can real Redis clients connect?** The server implements RESP2 for its supported commands. Verify behavior against `redis-cli` with the compatibility checks in [`docs/testing.md`](docs/testing.md); full Redis command and client-library compatibility is out of scope.
 
 **Is it fast?** Not benchmarked yet, and it will not beat Redis. The goal is correctness and clarity first.
 

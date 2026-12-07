@@ -3,8 +3,7 @@
 **Baseline:** 7 December 2026
 **Goal of v1.0:** a complete, working, well-documented project that can be submitted as a first-semester Core Java mini project and defended in a viva. Everything harder is deliberately moved to later versions.
 
-> Items are planned, not shipped. Tick a box only when it works and its tests pass.
-> Effort numbers are rough estimates for one developer working part-time. Replace them with your own after Stage 1.
+> Status below reflects the current implementation and checks actually performed. A local pass does not imply remote CI or real-Redis compatibility has been verified.
 
 ---
 
@@ -12,7 +11,7 @@
 
 | Version | Codename | Purpose | Contents |
 |---|---|---|---|
-| **v1.0** | Foundation | **College submission.** Small, solid, fully explainable | RESP2, TCP server, 12 core + 6 support commands (strings only), TTL, AOF persistence, bundled CLI, tests, full docs |
+| **v1.0** | Foundation | **College submission.** Small, solid, fully explainable | RESP2, TCP server, strings, TTL, AOF persistence, bundled CLI, tests and docs; final external/submission checks remain |
 | **v1.1** | Compatibility and polish | Post-submission quick wins | Extra string commands, `KEYS`, `TYPE`, `SELECT 0`, inline-mode quoting, benchmarks, client-library testing, `--aof-repair` |
 | **v2.0** | Data structures and observability | The "hard but impressive" release | Lists, hashes, `WRONGTYPE`, min-heap expiry, AOF compaction, Swing dashboard, richer `INFO`, idle timeouts |
 | **v3.0** | Advanced | Stretch goals | Pub/Sub, `MULTI`/`EXEC`, `maxmemory` + LRU eviction, RESP3, `AUTH`, replication |
@@ -48,16 +47,16 @@ General guidance: check your department's exact format and rubric.
 
 Eight stages, each ending in something that runs. **Submission-ready line = Stages 0 to 4 plus Stage 7.** Stages 5 and 6 add polish and proof; trim them if time is short.
 
-| Stage | Name | Outcome | Rough effort |
+| Stage | Name | Outcome | Status |
 |---|---|---|---|
-| **S0** | Foundation | Repo, Maven build, package skeleton, CI, config parsing | 1 day |
-| **S1** | Protocol | RESP2 request parser, reply encoder, with thorough unit tests | 3 days |
-| **S2** | Server and command framework | TCP server, executor, command registry; `PING`, `ECHO`, `QUIT`, `SET`, `GET`, `DEL`, `EXISTS` | 4 days |
-| **S3** | Counters, keys and expiry | `INCR`, `DECR`, `DBSIZE`, `FLUSHDB`, `EXPIRE`, `PEXPIREAT`, `TTL`, `PERSIST`; expiry engine | 4 days |
-| **S4** | Persistence | AOF writer, fsync policies, replay, truncated-tail repair, crash test | 4 days |
-| **S5** | Client and tooling | Bundled CLI, `INFO`, `COMMAND`/`HELLO`, scripts, `redis-cli` compatibility checks | 3 days |
-| **S6** | Quality and hardening | Integration and concurrency tests, protocol limits, edge cases, logging, graceful shutdown | 3 days |
-| **S7** | Submission | Report, screenshots, slides, demo rehearsal, tag `v1.0.0` | 3 days |
+| **S0** | Foundation | Maven build, package skeleton, CI configuration and config parsing | Complete locally; CI workflow not run remotely |
+| **S1** | Protocol | RESP2 request parser, reply encoder and unit tests | Complete |
+| **S2** | Server and command framework | TCP server, executor, command registry and core commands | Complete |
+| **S3** | Counters, keys and expiry | Counters, key commands, TTL and expiry engine | Complete |
+| **S4** | Persistence | AOF writer, fsync policies, replay, tail repair and crash recovery | Implemented; Windows forced-crash verified; Bash script not run on Linux |
+| **S5** | Client and tooling | Bundled CLI, scripts, `INFO`, `COMMAND`/`HELLO` | Implemented; real `redis-cli` comparison remains |
+| **S6** | Quality and hardening | Integration/concurrency tests, limits, edge cases and shutdown | Locally verified; remote CI and Redis comparison remain |
+| **S7** | Submission | Report, screenshots, slides, demo rehearsal and release | Requires real submission details and evidence; not fabricated |
 
 ### Stage 0 — Foundation (about 1 day)
 
@@ -126,12 +125,12 @@ Eight stages, each ending in something that runs. **Submission-ready line = Stag
 
 - [ ] `FsyncPolicy` enum, `AofWriter` (`FileChannel`, append, force), `AofFlusher` for `everysec`
 - [ ] Executor appends replay-safe records after each successful write command (see `docs/persistence.md`)
-- [ ] Relative TTLs rewritten as `PEXPIREAT`
+- [ ] `SET` TTLs persisted as one `SET ... PXAT <deadline>` record; `EXPIRE` uses absolute `PEXPIREAT`
 - [ ] `AofReplayer`: replay at startup with a `replaying` flag so nothing is re-logged
 - [ ] Truncated-tail repair; clear fatal error for mid-file corruption
 - [ ] AOF I/O failure policy (fatal: log, shut down)
 - [ ] Shutdown hook flushes and closes the AOF
-- [ ] `scripts/crash-test.sh` passes
+- [ ] Bash and Windows PowerShell forced-crash scripts pass
 - [ ] Tests A-01 to A-14
 
 **Exit criteria:** kill the server with `kill -9` under `--fsync always`; after restart every acknowledged write is present.
@@ -143,7 +142,7 @@ Eight stages, each ending in something that runs. **Submission-ready line = Stag
 
 - [ ] `CliClient`: one-shot mode, interactive prompt, and piped-stdin mode; double-quote tokenizing; `redis-cli`-style output
 - [ ] `INFO` (basic), `COMMAND` (empty array), `HELLO` (error)
-- [ ] `scripts/demo.sh`, `scripts/demo-commands.txt`, `scripts/crash-test.sh` work with either client
+- [ ] Demo works with the bundled client and, when installed, `redis-cli`; platform crash scripts pass
 - [ ] Verify against real `redis-cli` (including interactive mode startup commands)
 - [ ] Tests L-01 to L-06, C-33 to C-36
 
@@ -297,14 +296,14 @@ Prove you are comfortable with raw TCP streams in plain Java:
 
 ## 10. Progress tracker
 
-| Stage | Status | Started | Finished | Notes |
-|---|---|---|---|---|
-| Spike | ⬜ | | | |
-| S0 | ⬜ | | | |
-| S1 | ⬜ | | | |
-| S2 | ⬜ | | | |
-| S3 | ⬜ | | | |
-| S4 | ⬜ | | | |
-| S5 | ⬜ | | | |
-| S6 | ⬜ | | | |
-| S7 | ⬜ | | | |
+| Stage | Status | Notes |
+|---|---|---|
+| Spike | Not tracked | Full implementation followed the staged plan |
+| S0 | Complete locally | Build, packaging and configuration implemented; remote CI not checked |
+| S1 | Complete | RESP parser, writer and tests implemented |
+| S2 | Complete | Server and command framework implemented |
+| S3 | Complete | Commands, TTL and sweeper implemented |
+| S4 | Implemented; Linux script unverified | AOF replay and Windows hard-crash recovery verified |
+| S5 | Implemented; compatibility pending | Bundled CLI and scripts implemented; real `redis-cli` comparison not run |
+| S6 | Locally verified; external checks pending | `mvn clean verify` passes locally; Linux CI not run |
+| S7 | Pending user evidence | Personal report fields, screenshots, slides, rehearsal and release are not available in this worktree |
