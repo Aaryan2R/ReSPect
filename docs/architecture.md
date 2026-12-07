@@ -75,7 +75,7 @@ Base package: `io.github.aaryan2r.respect`
 
 | Package | Responsibility | Key classes |
 |---|---|---|
-| `app` | Entry point, flag parsing, wiring | `Main`, `Config`, `AppContext` |
+| `app` | Entry point, flag parsing, wiring | `Main`, `Config` |
 | `protocol` | RESP parsing and encoding | `RespBuffer`, `RequestParser`, `ReplyParser`, `RespWriter`, `RespValue` (+ `SimpleString`, `ErrorReply`, `IntegerReply`, `BulkString`, `ArrayReply`) |
 | `server` | Sockets and threads | `Server`, `ClientHandler`, `CommandExecutor`, `ClientSession` |
 | `command` | Command objects and dispatch | `Command` (abstract), `CommandContext`, `CommandResult`, `CommandRegistry`, one class per command |

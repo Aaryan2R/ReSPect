@@ -1,0 +1,23 @@
+# ReSPect v1.0 demo commands (one command per line)
+PING
+ECHO hello
+SET greeting hello
+GET greeting
+SET greeting world
+GET greeting
+INCR visits
+INCR visits
+INCR visits
+DECR visits
+SET temporary value EX 60
+TTL temporary
+EXPIRE temporary 30
+PERSIST temporary
+TTL temporary
+EXISTS greeting visits missing
+DEL visits
+DBSIZE
+INFO
+COMMAND
+FLUSHDB
+DBSIZE

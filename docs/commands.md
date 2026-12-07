@@ -19,7 +19,7 @@ Command names are case-insensitive. Arity is checked before execution: wrong ari
 | ☐ | `COMMAND` | Compat | any | no | Support: empty array |
 | ☐ | `HELLO` | Compat | any | no | Support: error, forces RESP2 fallback |
 | ☐ | `INFO` | Server | 1 | no | Support: basic stats |
-| ☐ | `SET key value [EX s \| PX ms] [NX \| XX]` | Strings | ≥3 | yes | Core |
+| ☐ | `SET key value [EX s \| PX ms \| PXAT epochMs] [NX \| XX]` | Strings | ≥3 | yes | Core |
 | ☐ | `GET key` | Strings | 2 | no | Core |
 | ☐ | `DEL key [key ...]` | Keys | ≥2 | yes | Core |
 | ☐ | `EXISTS key [key ...]` | Keys | ≥2 | no | Core |
@@ -95,23 +95,24 @@ aof_fsync_policy:everysec
 Some client libraries expect Redis-specific keys such as `redis_version`; this is a v1.1 compatibility check.
 
 ### SET
-`SET key value [EX seconds | PX milliseconds] [NX | XX]`
+`SET key value [EX seconds | PX milliseconds | PXAT epochMs] [NX | XX]`
 
 | Rule | Behaviour |
 |---|---|
 | Plain `SET` | Stores the value (any previous value, TTL included, is replaced) → `+OK` |
 | `EX s` / `PX ms` | Stores the value and sets a TTL; `s`/`ms` must be a positive integer |
+| `PXAT epochMs` | Stores the value with an absolute epoch-millisecond deadline; a past deadline expires the key immediately |
 | `NX` | Only set if the key does **not** exist; otherwise `(nil)` and nothing changes |
 | `XX` | Only set if the key **does** exist; otherwise `(nil)` |
 | `NX` with `XX` | `-ERR syntax error` |
-| `EX` with `PX` | `-ERR syntax error` |
-| Missing number after `EX`/`PX` | `-ERR syntax error` |
+| More than one expiry option (`EX`, `PX`, or `PXAT`) | `-ERR syntax error` |
+| Missing number after an expiry option | `-ERR syntax error` |
 | Non-integer number | `-ERR value is not an integer or out of range` |
 | Zero or negative number | `-ERR invalid expire time in 'set' command` |
 | Unknown option | `-ERR syntax error` |
 | Option names | Case-insensitive |
 
-**AOF:** logged only if the key was actually set. `SET k v EX 10` is logged as `SET k v` followed by `PEXPIREAT k <absolute ms>`.
+**AOF:** logged only if the key was actually set. `SET k v EX 10` is logged as one `SET k v PXAT <absolute ms>` record. Keeping the value and deadline in one record prevents a torn AOF append from replaying a permanent value without its TTL.
 
 ### GET
 Bulk string, or `(nil)` if the key is missing or expired. An empty string value returns an empty bulk string (`""`), **not** nil.
@@ -176,7 +177,7 @@ Deletes every key and TTL → `+OK`. Optional `ASYNC`/`SYNC` accepted; both beha
 | Command | Logged as | Condition |
 |---|---|---|
 | `SET k v` | `SET k v` | Key was set |
-| `SET k v EX/PX ...` | `SET k v` + `PEXPIREAT k <abs>` | Key was set |
+| `SET k v EX/PX ...` | `SET k v PXAT <abs>` | Key was set |
 | `DEL ...` | `DEL ...` | Deleted at least one |
 | `INCR` / `DECR` | same command | Succeeded |
 | `EXPIRE` (positive) | `PEXPIREAT k <abs>` | Returned 1 |

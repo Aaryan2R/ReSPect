@@ -28,16 +28,14 @@ Every **successful write command** is appended to a file. On startup the file is
 Each record is a command encoded as a RESP array of bulk strings, exactly as a client would send it:
 
 ```text
-*3\r\n$3\r\nSET\r\n$4\r\nname\r\n$3\r\nada\r\n
-*3\r\n$9\r\nPEXPIREAT\r\n$4\r\nname\r\n$13\r\n1796000000000\r\n
+*5\r\n$3\r\nSET\r\n$4\r\nname\r\n$3\r\nada\r\n$4\r\nPXAT\r\n$13\r\n1796000000000\r\n
 *2\r\n$3\r\nDEL\r\n$4\r\nname\r\n
 ```
 
 Rendered readably:
 
 ```text
-SET name ada
-PEXPIREAT name 1796000000000
+SET name ada PXAT 1796000000000
 DEL name
 ```
 
@@ -50,7 +48,7 @@ Rule: **log the effect, after it succeeded, in a form that replays identically**
 | Command | Logged as | Condition |
 |---|---|---|
 | `SET k v` | `SET k v` | The key was actually set (so `NX`/`XX` that did nothing are not logged) |
-| `SET k v EX s` / `PX ms` | `SET k v`, then `PEXPIREAT k <abs ms>` | Same |
+| `SET k v EX s` / `PX ms` | `SET k v PXAT <abs ms>` | Same |
 | `DEL ...` | `DEL ...` | At least one key was deleted |
 | `INCR` / `DECR` | same | Succeeded |
 | `EXPIRE k s` | `PEXPIREAT k <abs ms>` | Returned 1 |
@@ -91,7 +89,7 @@ Note the difference between a **process crash** (`kill -9`) and a **machine cras
 
 `EXPIRE k 10` means "10 seconds from **now**". If the log stored it literally and the server restarted an hour later, replay would give the key a fresh 10 seconds, resurrecting data that should be gone.
 
-**Fix:** convert every relative TTL to an **absolute epoch-millisecond deadline** at the moment the command runs, and log `PEXPIREAT key <deadline>`.
+**Fix:** convert every relative TTL to an **absolute epoch-millisecond deadline** at the moment the command runs. For `SET` with a TTL, log one `SET key value PXAT <deadline>` record so a torn append cannot leave the value without its expiry. `EXPIRE` uses `PEXPIREAT key <deadline>`.
 
 Consequences:
 
@@ -107,7 +105,7 @@ Commands run at time `T = 1,796,000,000,000 ms`:
 
 | Client command | State change | Logged |
 |---|---|---|
-| `SET session alice EX 60` | `session` = alice, deadline `T+60,000` | `SET session alice` and `PEXPIREAT session 1796000060000` |
+| `SET session alice EX 60` | `session` = alice, deadline `T+60,000` | `SET session alice PXAT 1796000060000` |
 | `INCR visits` | `visits` = 1 | `INCR visits` |
 | `INCR visits` | `visits` = 2 | `INCR visits` |
 | `INCR session` (fails: not an integer) | none | nothing |

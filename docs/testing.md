@@ -21,7 +21,7 @@
 | Unit | Parser, writer, commands, store, expiry, AOF classes | JUnit 5 | No |
 | Integration | Real server on a free port plus a raw socket client | JUnit 5 | Loopback only |
 | Concurrency | Many clients at once | JUnit 5 with virtual threads | Loopback only |
-| System / crash | Real process, `kill -9`, restart | `scripts/crash-test.sh` | Loopback only |
+| System / crash | Real process, forced stop, restart | `scripts/crash-test.sh` (Bash) or `scripts/crash-test.ps1` (Windows) | Loopback only |
 | Compatibility | Same inputs against real Redis, compare replies | `redis-cli`, manual | Loopback only |
 | Acceptance | The demo script end to end | `scripts/demo.sh`, manual | Loopback only |
 
@@ -144,7 +144,7 @@ Notation: `\r\n` shown as `⏎`. "Expect" is the observable result.
 |---|---|---|
 | A-01 | `SET a 1`; restart (replay) | `GET a` is `1` |
 | A-02 | `SET a 1`, `DEL a`; restart | `a` absent |
-| A-03 | `SET a 1 EX 100` | File contains `SET a 1` and a `PEXPIREAT a <absolute>` record, not `EX` |
+| A-03 | `SET a 1 EX 100` | One `SET a 1 PXAT <absolute>` record is written, not relative `EX` |
 | A-04 | `SET a 1 EX 10`; stop; set clock past 10 s; restart | `a` absent (not resurrected) |
 | A-05 | `SET a 1 EX 100`; restart 30 s later | `TTL a` is about 70 |
 | A-06 | `INCR n` three times; restart | `n` is `3` |
@@ -155,7 +155,7 @@ Notation: `\r\n` shown as `⏎`. "Expect" is the observable result.
 | A-11 | Startup replay | File size unchanged (nothing re-logged) |
 | A-12 | `--no-aof` | No file created; data lost on restart (expected) |
 | A-13 | `FLUSHDB`, restart | Database empty |
-| A-14 | `scripts/crash-test.sh` (real `kill -9`, `--fsync always`) | Script prints PASS |
+| A-14 | Run the Bash or PowerShell crash script with `--fsync always` | Script prints PASS after a forced stop and successful replay |
 | A-15 | `--fsync always` | File contains the record before the client receives `+OK` |
 | A-16 | AOF directory not writable at startup | Clear error; exit non-zero |
 
@@ -207,6 +207,22 @@ redis-cli -p 6380 SET a 1     # ReSPect
 ```
 
 Record any difference in `docs/commands.md` under "Known differences".
+
+The real-Redis comparison and remote Linux CI results must be recorded only after those checks have actually been run. A local JUnit pass is not evidence that every command matches Redis.
+
+## 6.1 Current local verification
+
+| Check | Result | Environment / detail |
+|---|---|---|
+| `mvn clean verify` | Pass: 60 tests, 0 failures, 0 errors | Windows, JDK 21 |
+| Packaged CLI one-shot | Pass | `PING`, `SET`/`GET`, including values with spaces |
+| Packaged CLI piped mode | Pass | Comments and blank lines skipped; commands executed in order |
+| CLI connection failure | Pass | Clear target address and non-zero exit status |
+| `scripts/demo.ps1` | Pass | Bundled CLI tour; process and temporary AOF cleaned up |
+| `scripts/crash-test.ps1` | Pass | Forced process stop; `acknowledged` restored after restart; no server left running |
+| Native Linux Bash scripts | Not run | No native Linux runtime available in this worktree |
+| Real `redis-cli` comparison | Not run | Compatibility remains unverified |
+| Remote GitHub Actions | Not run | Workflow is configured, but no remote run was inspected |
 
 ## 7. Acceptance criteria for v1.0
 

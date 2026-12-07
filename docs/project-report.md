@@ -13,7 +13,7 @@
 | **Repository** | https://github.com/Aaryan2R/respect (update if different) |
 | **Version covered** | v1.0 |
 
-> **How to use this document.** It is a complete draft of the report. Everything marked `[TO FILL]` or `[RESULT]` depends on your real implementation, screenshots or test runs and **must be completed with real data** before submission. Adjust chapter names and order to match your department's format. Remove this box before submitting.
+> **How to use this document.** The implementation and local test outcomes below reflect checks performed in this worktree. Fields marked `[TO FILL]` require personal or institute information that must not be guessed. Add the requested screenshots and personal reflection before submission, and adjust chapter names to match your department's format.
 
 ---
 
@@ -27,7 +27,7 @@
 
 ## Abstract
 
-ReSPect is a Redis-compatible, in-memory key-value database server written entirely in Core Java 21 without external libraries. It implements the Redis Serialization Protocol (RESP2) over TCP sockets, so that the standard `redis-cli` tool and a bundled command-line client can store, retrieve, count, expire and delete data on it. The server handles many concurrent clients using Java virtual threads while executing all commands on a single thread, which keeps every command atomic without locks. Keys can be given a time-to-live and are removed both lazily on access and by a background sweeper. To survive restarts and crashes, every successful write command is appended to an append-only file (AOF); on startup the file is replayed to rebuild the state, and an incomplete final record caused by a crash is detected and repaired. The project demonstrates object-oriented design (inheritance, polymorphism, overloading), exception handling, packages, multithreading, collections and file handling, and is verified by a written test plan with unit, integration, concurrency and crash-recovery tests.
+ReSPect is an in-memory key-value database server written in Core Java 21 without runtime libraries. It implements the Redis Serialization Protocol (RESP2) over TCP sockets and includes a bundled command-line client. The server handles concurrent clients using Java virtual threads while executing commands on a single thread, keeping mutations atomic and ordered without locks. Keys can be given a time-to-live and are removed lazily on access or by a background sweeper. Successful writes are appended to an append-only file (AOF); startup replays the file, and an incomplete final record is detected and repaired. The project demonstrates object-oriented design, exception handling, packages, multithreading, collections and file handling. Automated and local process-recovery checks have been run; real-Redis compatibility and remote CI still require separate verification.
 
 **Keywords:** key-value store, in-memory database, RESP protocol, TCP server, Java virtual threads, append-only file, time-to-live, persistence.
 
@@ -151,7 +151,7 @@ ReSPect combines virtual threads for connections with a **single executor thread
 | FR-1 | The server shall listen on a configurable TCP port and accept multiple clients |
 | FR-2 | The server shall parse RESP2 array commands and inline commands |
 | FR-3 | The server shall support the commands listed in Appendix A with Redis-compatible replies |
-| FR-4 | The server shall support key expiration via `EXPIRE`, `SET ... EX/PX` and `PEXPIREAT` |
+| FR-4 | The server shall support key expiration via `EXPIRE`, `SET ... EX/PX/PXAT` and `PEXPIREAT` |
 | FR-5 | The server shall remove expired keys on access and by a background sweeper |
 | FR-6 | The server shall append every successful write command to an AOF according to the chosen fsync policy |
 | FR-7 | The server shall rebuild its state by replaying the AOF at startup and repair an incomplete final record |
@@ -364,7 +364,7 @@ sequenceDiagram
 | `LongAdder` | Metrics counters | Cheap concurrent counting |
 
 ### 7.8 Persistence format
-Commands are stored as RESP arrays (see Appendix B). Relative TTLs are converted to absolute `PEXPIREAT` records so replay is correct after downtime. Details: `docs/persistence.md`.
+Commands are stored as RESP arrays (see Appendix B). A TTL-bearing `SET` is recorded as one `SET ... PXAT <absolute-deadline>` command so replay preserves its deadline and a partial append cannot restore the value without its expiry. Details: `docs/persistence.md`.
 
 ---
 
@@ -428,47 +428,42 @@ See Appendix C.
 ## 9. Testing
 
 ### 9.1 Strategy
-Unit tests for parser, commands, store, expiry and AOF; integration tests with a real server on a free port; a concurrency test; a real `kill -9` recovery script; and manual comparison with real Redis. Full test plan and numbered cases: `docs/testing.md`.
+JUnit tests cover the parser, commands, store, expiry, AOF and server integration, including concurrent clients. The Windows PowerShell process-crash recovery script was run locally. Real-Redis comparison and Linux CI have not been performed in this worktree. Full test plan and numbered cases: `docs/testing.md`.
 
-### 9.2 Test summary
+### 9.2 Recorded local results
 
-| Series | Cases | Passed | Failed |
-|---|---:|---:|---:|
-| Protocol (P) | 20 | [RESULT] | [RESULT] |
-| Commands (C) | 42 | [RESULT] | [RESULT] |
-| Expiry (E) | 14 | [RESULT] | [RESULT] |
-| Persistence (A) | 16 | [RESULT] | [RESULT] |
-| Server and concurrency (S) | 12 | [RESULT] | [RESULT] |
-| CLI client (L) | 6 | [RESULT] | [RESULT] |
-| Robustness (R) | 5 | [RESULT] | [RESULT] |
+| Check | Result | Environment / notes |
+|---|---|---|
+| `mvn clean verify` | Pass: 60 tests, 0 failures, 0 errors | Windows, JDK 21 |
+| Packaged CLI one-shot and piped commands | Pass | PING, SET/GET with spaced values, comments and blank lines |
+| `scripts/demo.ps1` | Pass | Bundled CLI command tour; temporary server and AOF cleaned up |
+| `scripts/crash-test.ps1` | Pass | Forced server-process stop; `acknowledged` value restored after restart |
+| Real `redis-cli` comparison | Not run | Do not claim full Redis compatibility |
+| Remote Linux CI | Not run | Workflow is configured but has not been observed running |
 
-### 9.3 Sample test cases
+### 9.3 Automated scenario evidence
 
-| ID | Input | Expected | Actual | Result |
-|---|---|---|---|---|
-| C-08 | `SET a 1`, `GET a` | `OK`, `1` | [RESULT] | [RESULT] |
-| C-27 | `SET n 9223372036854775807`, `INCR n` | overflow error | [RESULT] | [RESULT] |
-| E-02 | `SET k v EX 10`, advance 10 s, `GET k` | nil | [RESULT] | [RESULT] |
-| A-14 | `kill -9` then restart | all acknowledged data present | [RESULT] | [RESULT] |
-| S-03 | 100 clients × 100 `INCR` | `10000` | [RESULT] | [RESULT] |
+| Scenario | Expected | Observed |
+|---|---|---|
+| 100 clients × 100 `INCR` on one key | Final value `10000` | Verified by `ServerIntegrationTest` |
+| Forced process stop with `--fsync always`, then restart | Previously acknowledged value is present | `scripts/crash-test.ps1` printed PASS |
+| CLI quoted and piped commands | Values with spaces round-trip; comments and blanks are skipped | Verified against the packaged JAR |
 
 ---
 
 ## 10. Results
 
-*(Complete after implementation.)*
-
 ### 10.1 Functional results
-[RESULT] Describe which commands work and any known differences from Redis.
+The documented v1.0 command set and bundled CLI are implemented. The bundled CLI was exercised locally; reply-by-reply comparison against a real Redis server has not been performed, so no complete compatibility claim is made.
 
 ### 10.2 Crash recovery result
-[RESULT] Describe the `kill -9` experiment: data written, how the server was stopped, what was present after restart.
+The Windows PowerShell recovery script wrote `durable=acknowledged` with `--fsync always`, forcibly stopped the server process, restarted it with the same AOF, and read back `acknowledged`. The script printed PASS and confirmed cleanup. The Bash `kill -9` variant was not run on a native Linux host.
 
 ### 10.3 Concurrency result
-[RESULT] Describe the multi-client `INCR` test and its outcome.
+The automated integration test ran 100 clients with 100 `INCR` operations each against one key and verified the final value was exactly `10000`.
 
 ### 10.4 Optional performance observation
-[RESULT] If you ran `redis-benchmark`, report throughput honestly with machine details (`docs/benchmarks.md`). Do not claim to match Redis.
+No `redis-benchmark` run is recorded; no throughput claim is made.
 
 ### 10.5 Screenshots
 See Appendix D.
@@ -477,7 +472,7 @@ See Appendix D.
 
 ## 11. Conclusion
 
-ReSPect shows that a useful in-memory key-value server can be built with Core Java alone. Using one command-executor thread removes the need for locks and keeps commands atomic and ordered, while virtual threads keep per-connection code simple. Logging absolute expiry times makes persistence correct across restarts, and the incremental parser handles the realities of TCP streams. The project reinforced object-oriented design, exception handling, multithreading and file handling, and the test plan provides evidence of correctness. [Add one or two sentences about what you personally learned and what was most difficult.]
+ReSPect shows how an in-memory key-value server can be built with Core Java alone. One command-executor thread keeps mutations atomic and ordered, while virtual threads keep per-connection code simple. Absolute expiry deadlines make persistence correct across restarts, and the incremental parser handles TCP stream framing. The local automated and process-recovery checks provide evidence for the implemented behavior. Add a personal reflection before submitting this report.
 
 ## 12. Future scope
 
@@ -532,8 +527,7 @@ Full details: `docs/commands.md`.
 ## Appendix B — Sample AOF file
 
 ```text
-SET session alice
-PEXPIREAT session 1796000060000
+SET session alice PXAT 1796000060000
 INCR visits
 INCR visits
 DEL visits
@@ -545,7 +539,7 @@ DEL visits
 
 ```text
 src/main/java/io/github/aaryan2r/respect/
-├── app/          Main, Config, AppContext
+├── app/          Main, Config
 ├── protocol/     RespBuffer, RequestParser, ReplyParser, RespWriter, RespValue
 ├── server/       Server, ClientHandler, CommandExecutor, ClientSession
 ├── command/      Command, CommandContext, CommandResult, CommandRegistry, *Command
